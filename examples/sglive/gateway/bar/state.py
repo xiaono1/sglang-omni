@@ -129,6 +129,9 @@ class BarView:
     has_acted: bool = False
     # The pointer that the box is beside. Without one it is over the capsule.
     reply_point: tuple[float, float] | None = None
+    annotations_json: str = ""
+    annotate_revision: int = 0
+    annotate_seconds: float = 8.0
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -551,6 +554,25 @@ def describe(action: dict[str, object], chinese: bool = False) -> str:
         )
     elif kind == "select":
         description = f"{'选择' if chinese else 'select'} {action.get('option', action.get('value', target))}"
+    elif kind == "annotate":
+        items = action.get("items") or ()
+        count = len(items)
+        first_label = (
+            str(items[0].get("label") or items[0].get("text") or "").strip()
+            if count == 1 and isinstance(items[0], dict)
+            else ""
+        )
+        if first_label:
+            snippet = first_label[:24] + ("…" if len(first_label) > 24 else "")
+            description = f"标注：{snippet}" if chinese else f"annotate: {snippet}"
+        else:
+            description = (
+                f"在屏幕上标注 ({count} 处)"
+                if chinese
+                else f"annotate screen ({count})"
+            )
+    elif kind == "clear_annotations":
+        description = "清除屏幕标注" if chinese else "clear annotations"
     else:
         verb = "等待" if chinese and kind == "wait" else kind.replace("_", " ")
         description = f"{verb} {target}".strip()
@@ -690,6 +712,9 @@ class Bar:
         self.outcome = ""
         self.reply_point: tuple[float, float] | None = None
         self.stop_keys = ""
+        self.annotations_json = ""
+        self.annotate_revision = 0
+        self.annotate_seconds = 8.0
 
     def open_box(self) -> None:
         """Called before anything goes into the box: the first thing of a task clears what an earlier one left."""
@@ -928,6 +953,33 @@ class Bar:
             self.tell_step(1, self.status)
         elif kind == "stop_keys":
             self.stop_keys = event["keys"]
+        elif kind == "annotate":
+            items = event.get("items")
+            if isinstance(items, list):
+                if event.get("append") and self.annotations_json:
+                    try:
+                        existing = json.loads(self.annotations_json)
+                    except ValueError:
+                        existing = []
+                    combined = (existing if isinstance(existing, list) else []) + items
+                else:
+                    combined = items
+                self.annotations_json = json.dumps(combined, ensure_ascii=False)
+                raw_seconds = event.get("seconds", 8.0)
+                self.annotate_seconds = (
+                    max(0.0, float(raw_seconds))
+                    if isinstance(raw_seconds, (int, float))
+                    else 8.0
+                )
+                self.annotate_revision += 1
+            else:
+                pass
+        elif kind == "clear_annotations":
+            if self.annotations_json:
+                self.annotations_json = ""
+                self.annotate_revision += 1
+            else:
+                pass
         elif kind == "phase":
             phase = event.get("phase")
             label = {
@@ -1147,6 +1199,13 @@ class Bar:
         if self.phase is not Phase.CONFIRMING:
             self.confirmation_action = ""
         if (
+            kind in ("stopped",) or (kind == "session_state" and not self.connected)
+        ) and self.annotations_json:
+            self.annotations_json = ""
+            self.annotate_revision += 1
+        else:
+            pass
+        if (
             kind in ("task", "stopped", "done")
             or (kind == "session_state" and not self.connected)
             or (kind in ("error", "ignored") and event.get("terminal"))
@@ -1295,6 +1354,9 @@ class Bar:
             ),
             has_acted=self.has_acted,
             reply_point=self.reply_point,
+            annotations_json=self.annotations_json,
+            annotate_revision=self.annotate_revision,
+            annotate_seconds=self.annotate_seconds,
         )
 
 

@@ -400,7 +400,7 @@ def no_effect(
         and previous.data
         and history
         and not history_parts(history[-1])[1]
-        and not history[-1].startswith("SKIPPED")
+        and not history[-1].startswith(("SKIPPED", "annotate ", "clear_annotations"))
         and looks_same(sample, previous)
     ):
         return ""

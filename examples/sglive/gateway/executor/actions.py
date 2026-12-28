@@ -9,7 +9,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from gateway.executor.browser import BROWSER_KEYS, CLICK_KEYS, shortcut_key_names
-from gateway.executor.options import CLIENT, DESKTOP, NOTES
+from gateway.executor.options import ANNOTATE, CLIENT, DESKTOP, NOTES
 from gateway.executor.prompts import TOOLS
 from gateway.executor.screen import MOUSE_HOLD_LINE
 from gateway.tool_calls import tool_parameters, validate_tool_call
@@ -215,6 +215,10 @@ def is_command(line: str, in_text: bool = False) -> bool:
         if not DESKTOP and MOUSE_HOLD_LINE.match(arguments):
             return True
         return not CLIENT and bool(HOLD_LINE.match(arguments))
+    elif kind == "annotate":
+        return ANNOTATE and bool(rest.strip())
+    elif kind == "clear_annotations":
+        return ANNOTATE and not rest.strip()
     else:
         return kind in LINE_COMMANDS
 
@@ -250,6 +254,44 @@ def parse_action(line: str) -> dict:
             raise ValueError("encoded text must be a JSON string")
         else:
             return {"action": kind.removesuffix("_json"), "text": text}
+    elif kind == "annotate":
+        data = json.loads(payload.strip())
+        append: bool | None = None
+        if isinstance(data, list):
+            items, seconds = data, 10.0
+        elif isinstance(data, dict) and isinstance(data.get("items"), list):
+            items = data["items"]
+            raw_seconds = data.get("seconds", 10.0)
+            seconds = (
+                max(0.0, float(raw_seconds))
+                if isinstance(raw_seconds, (int, float))
+                else 10.0
+            )
+            if isinstance(data.get("append"), bool):
+                append = data["append"]
+        elif isinstance(data, dict) and isinstance(data.get("type"), str):
+            item = {k: v for k, v in data.items() if k not in ("seconds", "append")}
+            items = [item]
+            raw_seconds = data.get("seconds", 10.0)
+            seconds = (
+                max(0.0, float(raw_seconds))
+                if isinstance(raw_seconds, (int, float))
+                else 10.0
+            )
+            if isinstance(data.get("append"), bool):
+                append = data["append"]
+        else:
+            raise ValueError(f"invalid annotate payload: {line!r}")
+        result: dict[str, object] = {
+            "action": "annotate",
+            "items": items,
+            "seconds": seconds,
+        }
+        if append is not None:
+            result["append"] = append
+        return result
+    elif kind == "clear_annotations":
+        return {"action": "clear_annotations"}
     else:
         pass
     lines = cleaned.splitlines()

@@ -27,9 +27,18 @@ from gateway.executor.actions import (
     parse_tool_call,
 )
 from gateway.executor.click_review import ClickReview
-from gateway.executor.options import CHECKS, CLIENT, DESKTOP, NOTES, STYLE, dump
+from gateway.executor.options import (
+    ANNOTATE,
+    CHECKS,
+    CLIENT,
+    DESKTOP,
+    NOTES,
+    STYLE,
+    dump,
+)
 from gateway.executor.page_scripts import OFFERS_JS
 from gateway.executor.prompts import (
+    ANNOTATE_RULE,
     CALLS_PER_STEP,
     DRAW_LINE_HELP,
     DRAW_PROMPT,
@@ -361,6 +370,10 @@ class ModelCalls:
     def line_system_prompt(self) -> str:
         prompt = SYSTEM_PROMPT.replace("\nselect X", f"\n{self.draw_help}select X", 1)
         prompt += self.hold_help
+        if ANNOTATE:
+            prompt += ANNOTATE_RULE
+        else:
+            pass
         if not self.pixel_coordinates:
             return prompt
         elif model_profile(self.model).anthropic_api:
@@ -1335,6 +1348,40 @@ class ModelCalls:
                     to_x=pixel_to_grid(action["to_x"], self.image_size[0]),
                     to_y=pixel_to_grid(action["to_y"], self.image_size[1]),
                 )
+            else:
+                pass
+            if action.get("action") == "annotate" and isinstance(
+                action.get("items"), list
+            ):
+                width, height = self.image_size
+                converted = []
+                for item in action["items"]:
+                    if not isinstance(item, dict):
+                        continue
+                    else:
+                        pass
+                    copy = dict(item)
+                    if isinstance(copy.get("bbox"), list) and len(copy["bbox"]) == 4:
+                        x1, y1, x2, y2 = copy["bbox"]
+                        copy["bbox"] = [
+                            pixel_to_grid(float(x1), width),
+                            pixel_to_grid(float(y1), height),
+                            pixel_to_grid(float(x2), width),
+                            pixel_to_grid(float(y2), height),
+                        ]
+                    else:
+                        pass
+                    for key in ("from", "to", "at"):
+                        point = copy.get(key)
+                        if isinstance(point, list) and len(point) == 2:
+                            copy[key] = [
+                                pixel_to_grid(float(point[0]), width),
+                                pixel_to_grid(float(point[1]), height),
+                            ]
+                        else:
+                            pass
+                    converted.append(copy)
+                action["items"] = converted
             else:
                 pass
         elif not DESKTOP and any(

@@ -176,6 +176,11 @@ class Settings(BaseModel):
     )
 
     desktop: bool = option(False, "screen", "operate the real macOS or Windows desktop")
+    annotate: bool = option(
+        False,
+        "screen",
+        "let the model draw on-screen boxes, circles, arrows and text bubbles in desktop mode",
+    )
     client_screen: bool = option(
         False,
         "screen",

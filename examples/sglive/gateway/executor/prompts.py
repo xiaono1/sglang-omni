@@ -183,6 +183,19 @@ MOUSE_HOLD_HELP = (
     "A modifier click needs no separate hold or key command."
 )
 HOLD_WORDS = r"\bhold(?:ing)?\b|\blong[- ]?press|按住|长按"
+ANNOTATE_RULE = (
+    " When the user asks you to point out, highlight, circle, annotate, or visually explain something on screen without clicking it, "
+    "annotate the current screenshot directly in one step: do NOT click, scroll, zoom, drag, or press any keys, and never reply in plain prose. "
+    "Output one single-line annotate JSON command per graphic so each graphic appears immediately as you stream it, followed by a final line done ANSWER "
+    "(overlays are excluded from screenshots, so never re-check or re-annotate because the screenshot looks unchanged). "
+    "Write every label and text in the same language as the user's request. "
+    "Use the same coordinate space as click. Supported annotate lines (optional seconds field, default 10; seconds=0 keeps them until Esc): "
+    'annotate {"type":"box","bbox":[x1,y1,x2,y2],"label":"short label","color":"red"}, '
+    'annotate {"type":"circle","bbox":[x1,y1,x2,y2],"label":"short label","color":"red"}, '
+    'annotate {"type":"arrow","from":[x1,y1],"to":[x2,y2],"label":"short label","color":"blue"}, '
+    'annotate {"type":"text","at":[x,y],"to":[tx,ty],"text":"explanation","color":"blue"}. '
+    "Colors: red, blue, green, amber. Use clear_annotations to remove overlays."
+)
 # A whole card-game turn (five cards, a target each, end turn) fits in one reply.
 MAX_LINES = 12
 BATCH_RULE = (

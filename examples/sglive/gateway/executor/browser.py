@@ -1320,6 +1320,24 @@ class BrowserActions:
             await self.hold(shortcut_key_names(shortcut), action["ms"])
         elif kind == "wait":
             await self.wait_still()
+        elif kind == "annotate":
+            append = action.get("append")
+            if append is None:
+                append = getattr(self, "annotated_in_run", False)
+            self.annotated_in_run = True
+            await self.emit(
+                {
+                    "type": "annotate",
+                    "items": action["items"],
+                    "seconds": action.get("seconds", 10.0),
+                    "append": bool(append),
+                }
+            )
+            return
+        elif kind == "clear_annotations":
+            self.annotated_in_run = False
+            await self.emit({"type": "clear_annotations"})
+            return
         elif kind == "open_app" and not DESKTOP:
             # A browser page has nothing to open but URLs; as a failed step the model sees it and rewrites the line.
             raise PlaywrightError(
